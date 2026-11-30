@@ -48,7 +48,7 @@ variable "DASHBOARD_SUBDOMAIN" {
 variable "DOKPLOY_VERSION" {
   type        = string
   nullable    = false
-  default     = "v0.31.4"
+  default     = "v0.31.6"
   description = "Dokploy release tag embedded in cloud-init. Changing it replaces the VM."
 }
 
