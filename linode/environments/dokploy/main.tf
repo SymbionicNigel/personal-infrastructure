@@ -8,6 +8,10 @@ terraform {
       source  = "germanbrew/dotenv"
       version = "~> 1.2"
     }
+    external = {
+      source  = "hashicorp/external"
+      version = "~> 2.3"
+    }
     http = {
       source  = "hashicorp/http"
       version = "~> 3.6"
@@ -202,13 +206,57 @@ resource "terraform_data" "deploy_verify" {
   }
 }
 
-resource "dokploy_backup_destination" "linode" {
-  name              = "linode-object-storage"
-  bucket            = var.DOKPLOY_BACKUP_BUCKET
-  endpoint          = var.DOKPLOY_BACKUP_ENDPOINT
-  region            = var.DOKPLOY_BACKUP_REGION
-  access_key_id     = var.DOKPLOY_BACKUP_ACCESS_KEY_ID
-  secret_access_key = var.DOKPLOY_BACKUP_SECRET_ACCESS_KEY
+removed {
+  from = dokploy_backup_destination.linode
+  lifecycle {
+    destroy = false
+  }
+}
+
+locals {
+  destination_request = {
+    api = local.dokploy_api_base
+    key = var.DOKPLOY_API_KEY
+    payload = jsonencode({
+      name            = "linode-object-storage"
+      provider        = "Other"
+      bucket          = var.DOKPLOY_BACKUP_BUCKET
+      endpoint        = var.DOKPLOY_BACKUP_ENDPOINT
+      region          = var.DOKPLOY_BACKUP_REGION
+      accessKey       = var.DOKPLOY_BACKUP_ACCESS_KEY_ID
+      secretAccessKey = var.DOKPLOY_BACKUP_SECRET_ACCESS_KEY
+    })
+  }
+}
+
+data "external" "backup_destination" {
+  program = ["bash", "${path.module}/backup-destination.sh", "inspect"]
+  query   = local.destination_request
+}
+
+resource "terraform_data" "backup_destination" {
+  count = data.external.backup_destination.result.matches == "true" ? 0 : 1
+
+  triggers_replace = timestamp()
+  provisioner "local-exec" {
+    environment = {
+      REQUEST     = jsonencode(local.destination_request)
+      EXPECTED_ID = data.external.backup_destination.result.id
+    }
+    command = "printf %s \"$REQUEST\" | bash '${path.module}/backup-destination.sh' apply"
+  }
+}
+
+data "external" "verified_destination" {
+  depends_on = [terraform_data.backup_destination]
+  program    = ["bash", "${path.module}/backup-destination.sh", "inspect"]
+  query      = local.destination_request
+  lifecycle {
+    postcondition {
+      condition     = self.result.matches == "true" && self.result.id != ""
+      error_message = "Dokploy did not retain the configured backup destination."
+    }
+  }
 }
 
 # Native control-plane backup: dumps the dokploy-postgres DB + /etc/dokploy to
@@ -218,7 +266,7 @@ module "control_plane_backup" {
 
   api_base       = local.dokploy_api_base
   api_key        = var.DOKPLOY_API_KEY
-  destination_id = dokploy_backup_destination.linode.id
+  destination_id = data.external.verified_destination.result.id
   database_type  = "web-server"
   database       = "dokploy"
   prefix         = "control-plane/"
@@ -233,7 +281,7 @@ module "app_db_backup" {
 
   api_base       = local.dokploy_api_base
   api_key        = var.DOKPLOY_API_KEY
-  destination_id = dokploy_backup_destination.linode.id
+  destination_id = data.external.verified_destination.result.id
   database_type  = "postgres"
   database       = data.dotenv.postgres.entries["POSTGRES_DB"]
   prefix         = "app-postgres/"

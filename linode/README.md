@@ -68,8 +68,10 @@ entry without deleting the old one. The instance's raw IP is
 embedded there today; a bastion / Tailscale / Cloudflare Tunnel endpoint
 is the intended replacement (see TODO in `base.tf`).
 
-**In CI:** Production runs first. Deployments wait for approval on the `dokploy`
-environment before Stage 2 plans and applies. Infrastructure PRs plan Production,
+**In CI:** Production runs first. Stage 2 previews the changes when the managed
+key works on the Production host. Approve `dokploy / apply` after any required
+restore; Terraform then refreshes, plans and applies to the live host. A
+no-change preview still allows approval. Infrastructure PRs plan Production,
 validate Stage 2, and run its live plan when the dashboard is reachable. A DNS
 or TCP connection failure skips only the PR's live preview. On deployment the
 live plan must succeed before apply. If Production replaces the VM, follow the

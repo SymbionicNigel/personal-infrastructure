@@ -11,15 +11,14 @@ concurrency:
 jobs:
   apply:
     environment: ${{ inputs.label }}
-    if: ${{ !inputs.plan_only && needs.plan.outputs.has_changes == 'true' }}
+    if: ${{ !inputs.plan_only && (inputs.label == 'dokploy' || needs.plan.outputs.has_changes == 'true') }}
     needs: plan
     runs-on: ubuntu-26.04
     steps:
-      - &checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.plan.outputs.revision }}
 
       - &setup
         name: Setup (submodules, GPG, chezmoi, Terraform)
@@ -33,32 +32,6 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
 
-      - env: &apply_env
-          BW_CLIENTID: ${{ secrets.BW_CLIENTID }}
-          BW_CLIENTSECRET: ${{ secrets.BW_CLIENTSECRET }}
-          BW_PASSWORD: ${{ secrets.BW_PASSWORD }}
-          SCRIPT: ${{ inputs.script }}
-          TF_VAR_GHCR_PAT: ${{ secrets.GHCR_PAT }}
-          TF_VARS: ${{ inputs.tf_vars }}
-        name: terraform apply (${{ inputs.script }})
-        run: &apply_command |
-          if [ -n "$TF_VARS" ]; then
-            while IFS= read -r line; do
-              [ -n "$line" ] || continue
-              export "${line%%=*}=${line#*=}"
-            done <<< "$TF_VARS"
-          fi
-          bash "$SCRIPT"
-        working-directory: ${{ inputs.working_directory }}
-
-  plan:
-    if: ${{ inputs.plan_only || inputs.label != 'dokploy' }}
-    outputs:
-      has_changes: ${{ steps.plan.outputs.has_changes }}
-    runs-on: ubuntu-26.04
-    steps:
-      - *checkout
-      - *setup
       - &host
         name: Render the Production SSH target for Stage 2
         if: ${{ inputs.label == 'dokploy' }}
@@ -70,9 +43,71 @@ jobs:
           set +a
           terraform init -input=false -backend-config=backend.hcl
           terraform console <<< 'jsonencode(local.dokploy_ssh_config)' | jq -er 'fromjson' > dokploy.sshconfig
-      - name: Validate Dokploy and check PR preview connectivity
-        id: preview
-        if: ${{ github.event_name == 'pull_request' && inputs.plan_only && inputs.label == 'dokploy' }}
+      - &readiness
+        name: Check restored Dokploy API on the Production host
+        if: ${{ inputs.label == 'dokploy' && (!inputs.plan_only || github.event_name == 'pull_request') }}
+        id: readiness
+        env:
+          PREVIEW: ${{ github.job == 'plan' }}
+          ALLOW_UNRESTORED: ${{ !inputs.plan_only && github.job == 'plan' }}
+        working-directory: ${{ inputs.working_directory }}
+        run: |
+          set -euo pipefail
+          source .env
+          source ../../../compose/.env.prod
+          host_ip=$(awk '$1 == "HostName" {print $2}' ../production/dokploy.sshconfig)
+          response=$(mktemp)
+          trap 'rm -f "$response"' EXIT
+          rc=0
+          result=$(curl --ipv4 --silent --show-error --output "$response" \
+            --write-out '%{http_code} %{remote_ip} %{time_connect}' --connect-timeout 5 --max-time 10 \
+            -H "x-api-key: ${TF_VAR_DOKPLOY_API_KEY:?}" "https://vulcan.${HOSTNAME_TLD:?}/api/project.all") || rc=$?
+          if [[ "$rc" == 0 && "$result" == "200 $host_ip "* ]]; then
+            jq -e 'type == "array"' "$response" >/dev/null
+          elif [[ "$PREVIEW" == true ]] && { [[ "$rc" == 6 || "$rc" == 7 || ( "$rc" == 28 && "$result" == *" 0.000000" ) ]] ||
+            [[ "$ALLOW_UNRESTORED" == true && "$rc" == 0 && "$result" == "401 $host_ip "* ]]; }; then
+            echo 'unavailable=true' >> "$GITHUB_OUTPUT"
+            echo "::warning::Dokploy preview unavailable (curl $rc, HTTP ${result%% *})."
+            echo '### Dokploy preview unavailable. Apply requires a reachable, authenticated Production host.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::Dokploy readiness check failed (curl $rc, HTTP ${result%% *}). Check the Production address and managed key."
+            exit 1
+          fi
+      - env:
+          BW_CLIENTID: ${{ secrets.BW_CLIENTID }}
+          BW_CLIENTSECRET: ${{ secrets.BW_CLIENTSECRET }}
+          BW_PASSWORD: ${{ secrets.BW_PASSWORD }}
+          SCRIPT: ${{ inputs.script }}
+          TF_VAR_GHCR_PAT: ${{ secrets.GHCR_PAT }}
+          TF_VARS: ${{ inputs.tf_vars }}
+        name: terraform apply (${{ inputs.script }})
+        run: |
+          if [ -n "$TF_VARS" ]; then
+            while IFS= read -r line; do
+              [ -n "$line" ] || continue
+              export "${line%%=*}=${line#*=}"
+            done <<< "$TF_VARS"
+          fi
+          bash "$SCRIPT"
+        working-directory: ${{ inputs.working_directory }}
+
+  plan:
+    outputs:
+      has_changes: ${{ steps.plan.outputs.has_changes }}
+      revision: ${{ steps.revision.outputs.sha }}
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - *setup
+      - *host
+      - *readiness
+      - name: Validate Dokploy when live preview is unavailable
+        if: ${{ steps.readiness.outputs.unavailable == 'true' }}
         working-directory: ${{ inputs.working_directory }}
         run: |
           set -euo pipefail
@@ -81,21 +116,7 @@ jobs:
           set +a
           terraform init -input=false -lockfile=readonly -backend-config=backend.hcl
           terraform validate
-          source ../../../compose/.env.prod
-          rc=0
-          connected=$(curl --silent --show-error --output /dev/null --write-out '%{time_connect}' \
-            --connect-timeout 5 --max-time 10 "https://vulcan.${HOSTNAME_TLD:?}/api/project.all") || rc=$?
-          case "$rc:$connected" in
-            0:*) ;;
-            6:*|7:*|28:0.000000)
-              echo 'unreachable=true' >> "$GITHUB_OUTPUT"
-              echo "::warning::Dokploy is unreachable (curl $rc); skipping the PR live plan."
-              echo '### Dokploy PR plan skipped: dashboard unreachable. The deployment still requires a successful live plan.' >> "$GITHUB_STEP_SUMMARY"
-              ;;
-            *) exit "$rc" ;;
-          esac
-      - &plan
-        if: ${{ steps.preview.outputs.unreachable != 'true' }}
+      - if: ${{ steps.readiness.outputs.unavailable != 'true' }}
         env:
           BW_CLIENTID: ${{ secrets.BW_CLIENTID }}
           BW_CLIENTSECRET: ${{ secrets.BW_CLIENTSECRET }}
@@ -138,24 +159,6 @@ jobs:
             echo "::error::terraform plan failed (exit $rc)"
             exit "$rc"
           fi
-        working-directory: ${{ inputs.working_directory }}
-
-  dokploy:
-    name: Deploy Dokploy
-    if: ${{ inputs.label == 'dokploy' && !inputs.plan_only }}
-    environment:
-      name: dokploy
-      url: https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/guides/dokploy-recovery.md
-    runs-on: ubuntu-26.04
-    steps:
-      - *checkout
-      - *setup
-      - *host
-      - *plan
-      - name: terraform apply (${{ inputs.script }})
-        if: ${{ steps.plan.outputs.has_changes == 'true' }}
-        env: *apply_env
-        run: *apply_command
         working-directory: ${{ inputs.working_directory }}
 
 name: _terraform-apply
