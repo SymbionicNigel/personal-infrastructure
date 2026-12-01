@@ -26,7 +26,7 @@
 networks:
   dokploy-network:
     external: false
-    name: dokploy-network
+    name: ${COMPOSE_PROJECT_NAME}_network
 
 services:
   astarte:
@@ -36,9 +36,9 @@ services:
     env_file:
       - path: .env.astarte
         required: true
-    image: astarte:dev
+    image: ${COMPOSE_PROJECT_NAME}-astarte:dev
     ports:
-      - '8000:8000'
+      - '127.0.0.1::8000'
     volumes:
       # Host source bind-mounted over the editable install path so
       # `uvicorn --reload` (set as the dev CMD) picks up edits without
@@ -51,9 +51,9 @@ services:
     build:
       context: ../iris
       target: dev
-    image: iris:dev
+    image: ${COMPOSE_PROJECT_NAME}-iris:dev
     ports:
-      - '3000:3000'
+      - '127.0.0.1::3000'
     volumes:
       # Host source bind-mounted over /app/app so `react-router dev` HMR picks
       # up edits without rebuilding. Panda config + generated styled-system are
@@ -66,7 +66,7 @@ services:
 
   janus:
     ports:
-      - '8080:80'
+      - '127.0.0.1::80'
 
   postgres:
     build:
@@ -76,8 +76,6 @@ services:
         required: true
       - path: .env.postgres.roles
         required: true
-    image: timescale-bootstrapped:dev
-    # Bound to loopback so the dev DB isn't reachable from the operator's LAN.
-    # drizzle-kit typegen connects via localhost:5432.
+    image: ${COMPOSE_PROJECT_NAME}-postgres:dev
     ports:
-      - '127.0.0.1:5432:5432'
+      - '127.0.0.1::5432'
