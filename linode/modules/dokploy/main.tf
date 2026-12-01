@@ -58,19 +58,38 @@ resource "linode_instance" "dokploy_main" {
   authorized_keys = [linode_sshkey.dokploy_linode_ssh.ssh_key]
 
   metadata {
-    user_data = base64encode(templatefile("${path.module}/user_data.sh", {
-      HOSTNAME_TLD        = var.HOSTNAME_TLD
-      DEPLOY_USER         = var.deploy_user
-      DOKPLOY_ADMIN_EMAIL = var.DOKPLOY_ADMIN_EMAIL
-      # TODO: See what we can do to remove the admin password from the file created here and stored in the linode's metadata permanently
-      DOKPLOY_ADMIN_PASSWORD = var.DOKPLOY_ADMIN_PASSWORD
-      DOKPLOY_VERSION        = var.DOKPLOY_VERSION
-    }))
+    user_data = base64encode("#cloud-config\n${yamlencode({
+      users = [{
+        name                = var.deploy_user
+        shell               = "/bin/bash"
+        groups              = ["sudo"]
+        sudo                = "ALL=(ALL) NOPASSWD:ALL"
+        lock_passwd         = true
+        ssh_authorized_keys = [linode_sshkey.dokploy_linode_ssh.ssh_key]
+      }]
+      ssh_pwauth = false
+      write_files = [{
+        path        = "/var/lib/cloud/instance/dokploy-bootstrap"
+        permissions = "0700"
+        content = templatefile("${path.module}/user_data.sh", {
+          HOSTNAME_TLD           = var.HOSTNAME_TLD
+          DEPLOY_USER            = var.deploy_user
+          DOKPLOY_ADMIN_EMAIL    = var.DOKPLOY_ADMIN_EMAIL
+          DOKPLOY_ADMIN_PASSWORD = var.DOKPLOY_ADMIN_PASSWORD
+          DOKPLOY_VERSION        = var.DOKPLOY_VERSION
+        })
+      }]
+      runcmd = [["/var/lib/cloud/instance/dokploy-bootstrap"]]
+    })}")
   }
+}
+
+resource "terraform_data" "bootstrap" {
+  triggers_replace = linode_instance.dokploy_main.id
 
   connection {
     type        = "ssh"
-    host        = one(self.ipv4)
+    host        = local.instance_ip
     user        = var.deploy_user
     private_key = file("${path.root}/id_ed25519")
     timeout     = "15m"
@@ -87,6 +106,7 @@ resource "linode_instance" "dokploy_main" {
   provisioner "local-exec" {
     interpreter = ["bash", "-c"]
     environment = {
+      REGISTER_DESTINATION = file("${path.module}/register-restore-destination.sh")
       DESTINATION = jsonencode({
         name            = "Restore from infra-backups"
         provider        = "Other"
@@ -102,13 +122,9 @@ resource "linode_instance" "dokploy_main" {
       set -euo pipefail
       umask 077
       printf %s "$DESTINATION" | ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
-        -o HostKeyAlias=dokploy-${self.id} -o UserKnownHostsFile=~/.ssh/known_hosts_dokploy \
-        -i "${path.root}/id_ed25519" ${var.deploy_user}@${one(self.ipv4)} \
-        'set -eu
-         key=$(sudo -n cat /root/.dokploy-api-key)
-         curl -fsS -H "x-api-key: $key" -H "Content-Type: application/json" --data-binary @- \
-           http://127.0.0.1:3000/api/destination.create >/dev/null
-         printf %s "$key"' > "${path.root}/.dokploy-api-key"
+        -o HostKeyAlias=dokploy-${linode_instance.dokploy_main.id} -o UserKnownHostsFile=~/.ssh/known_hosts_dokploy \
+        -i "${path.root}/id_ed25519" ${var.deploy_user}@${local.instance_ip} \
+        "$REGISTER_DESTINATION" > "${path.root}/.dokploy-api-key"
     EOT
   }
 }

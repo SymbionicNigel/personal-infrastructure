@@ -28,7 +28,7 @@ jobs:
           enable-cache: true
           python-version: 3.15.2
           require-checksums: true
-          version: 0.13.9
+          version: 0.13.10
 
       - run: uv sync --frozen
 

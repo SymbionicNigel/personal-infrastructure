@@ -2,6 +2,8 @@
 # host AFTER cloud-init completes. Keeping these out of user_data avoids
 # exposure via the Linode metadata service.
 resource "null_resource" "configure_acme_backup" {
+  depends_on = [terraform_data.bootstrap]
+
   triggers = {
     instance_ip = local.instance_ip
     recipient   = var.backup.gpg_recipient

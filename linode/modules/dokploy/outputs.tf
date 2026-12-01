@@ -3,6 +3,7 @@ output "instance_ip" {
 }
 
 output "api_key_file" {
+  depends_on  = [terraform_data.bootstrap]
   value       = "${path.root}/.dokploy-api-key"
   description = "Local path to the retrieved Dokploy API key"
 }
