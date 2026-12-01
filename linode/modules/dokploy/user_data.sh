@@ -49,19 +49,6 @@ F2B_EOF
 
 systemctl enable --now fail2ban.service
 
-adduser --disabled-password --gecos "" ${DEPLOY_USER}
-usermod -aG sudo ${DEPLOY_USER}
-cat > /etc/sudoers.d/${DEPLOY_USER} <<'SUDO_EOF'
-${DEPLOY_USER} ALL=(ALL) NOPASSWD:ALL
-SUDO_EOF
-chmod 440 /etc/sudoers.d/${DEPLOY_USER}
-visudo -c -f /etc/sudoers.d/${DEPLOY_USER}
-mkdir -p /home/${DEPLOY_USER}/.ssh
-cp /root/.ssh/authorized_keys /home/${DEPLOY_USER}/.ssh/authorized_keys
-chown -R ${DEPLOY_USER}:${DEPLOY_USER} /home/${DEPLOY_USER}/.ssh
-chmod 700 /home/${DEPLOY_USER}/.ssh
-chmod 600 /home/${DEPLOY_USER}/.ssh/authorized_keys
-
 # Function to robustly set SSH config parameters
 set_ssh_config() {
     local key="$1"
@@ -81,7 +68,6 @@ set_ssh_config "PasswordAuthentication" "no"
 set_ssh_config "PermitRootLogin" "no"
 set_ssh_config "PubkeyAuthentication" "yes"
 set_ssh_config "ChallengeResponseAuthentication" "no"
-set_ssh_config "UsePAM" "no"
 # Restart SSH to apply changes
 systemctl restart sshd
 

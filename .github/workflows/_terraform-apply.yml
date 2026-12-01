@@ -69,7 +69,32 @@ jobs:
           set +a
           terraform init -input=false -backend-config=backend.hcl
           terraform console <<< 'jsonencode(local.dokploy_ssh_config)' | jq -er 'fromjson' > dokploy.sshconfig
+      - name: Validate Dokploy and check PR preview connectivity
+        id: preview
+        if: ${{ github.event_name == 'pull_request' && inputs.plan_only && inputs.label == 'dokploy' }}
+        working-directory: ${{ inputs.working_directory }}
+        run: |
+          set -euo pipefail
+          set -a
+          source .env
+          set +a
+          terraform init -input=false -lockfile=readonly -backend-config=backend.hcl
+          terraform validate
+          source ../../../compose/.env.prod
+          rc=0
+          connected=$(curl --silent --show-error --output /dev/null --write-out '%{time_connect}' \
+            --connect-timeout 5 --max-time 10 "https://vulcan.${HOSTNAME_TLD:?}/api/project.all") || rc=$?
+          case "$rc:$connected" in
+            0:*) ;;
+            6:*|7:*|28:0.000000)
+              echo 'unreachable=true' >> "$GITHUB_OUTPUT"
+              echo "::warning::Dokploy is unreachable (curl $rc); skipping the PR live plan."
+              echo '### Dokploy PR plan skipped: dashboard unreachable. The deployment still requires a successful live plan.' >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *) exit "$rc" ;;
+          esac
       - &plan
+        if: ${{ steps.preview.outputs.unreachable != 'true' }}
         env:
           BW_CLIENTID: ${{ secrets.BW_CLIENTID }}
           BW_CLIENTSECRET: ${{ secrets.BW_CLIENTSECRET }}

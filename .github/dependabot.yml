@@ -10,7 +10,7 @@ updates:
     open-pull-requests-limit: 5
     package-ecosystem: github-actions
     schedule:
-      interval: weekly
+      interval: monthly
 
   # Astarte image base layers (Dockerfile). Only bumps pinned tags — keep
   # service images on a real tag, not :latest, for this to track them.
@@ -21,7 +21,7 @@ updates:
     labels: [dependencies, docker]
     package-ecosystem: docker
     schedule:
-      interval: weekly
+      interval: monthly
 
   # Astarte Python deps (pyproject.toml + uv.lock). Uses the dedicated `uv`
   # ecosystem so the lockfile itself is updated, not just pyproject ranges.
@@ -32,7 +32,7 @@ updates:
     labels: [dependencies, python]
     package-ecosystem: uv
     schedule:
-      interval: weekly
+      interval: monthly
 
   # Iris image base layers (Dockerfile). Only bumps pinned tags — keep
   # service images on a real tag, not :latest, for this to track them.
@@ -43,7 +43,7 @@ updates:
     labels: [dependencies, docker]
     package-ecosystem: docker
     schedule:
-      interval: weekly
+      interval: monthly
 
   # Iris Node deps (package.json + pnpm-lock.yaml). The `npm` ecosystem reads
   # the pnpm lockfile and updates it, not just package.json ranges.
@@ -51,10 +51,13 @@ updates:
     groups:
       npm:
         update-types: [minor, patch]
+      iris-security:
+        applies-to: security-updates
+        patterns: ["*"]
     labels: [dependencies, npm]
     package-ecosystem: npm
     schedule:
-      interval: weekly
+      interval: monthly
 
   - directories:
       - /postgres
@@ -65,7 +68,7 @@ updates:
     labels: [dependencies, docker]
     package-ecosystem: docker
     schedule:
-      interval: weekly
+      interval: monthly
 
   # Terraform provider/module constraints in each environment + the modules.
   - directories:
@@ -79,5 +82,5 @@ updates:
     labels: [dependencies, terraform]
     package-ecosystem: terraform
     schedule:
-      interval: weekly
+      interval: monthly
 version: 2
