@@ -4,10 +4,22 @@
 # Encryption of dokploy/.env into chezmoi is owned by production.sh (the
 # script that creates it), matching the bootstrap.sh / production.sh pattern.
 set -euo pipefail
-set -a
-# shellcheck source=/dev/null
-source .env
-set +a
+load_env() {
+  set -a
+  # shellcheck source=/dev/null
+  source .env || exit 1
+  set +a
+}
+load_env
+
+backup_credential() (
+  cd ../production || exit 1
+  load_env
+  terraform output -json "$1" | jq -ser 'if length == 1 then .[0] else null end | strings | select(length > 0)'
+)
+TF_VAR_DOKPLOY_BACKUP_ACCESS_KEY_ID=$(backup_credential dokploy_backups_access_key)
+TF_VAR_DOKPLOY_BACKUP_SECRET_ACCESS_KEY=$(backup_credential dokploy_backups_secret_key)
+export TF_VAR_DOKPLOY_BACKUP_ACCESS_KEY_ID TF_VAR_DOKPLOY_BACKUP_SECRET_ACCESS_KEY
 
 # Owner of this repository drives the GHCR image namespace. CI provides it
 # directly; locally `gh repo view` resolves it from the origin remote.

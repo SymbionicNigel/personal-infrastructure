@@ -145,7 +145,6 @@ for _ in $(seq 1 15); do
 done
 if [ -z "$ORG_ID" ] || [ "$ORG_ID" = "null" ]; then
     echo "ERROR: Organization not found after sign-up (waited 30s)" >&2
-    echo "Last response body: $RESPONSE" >&2
     exit 1
 fi
 
@@ -177,7 +176,6 @@ API_KEY_RESPONSE=$(curl -s -X POST http://localhost:3000/api/trpc/user.createApi
 API_KEY=$(echo "$API_KEY_RESPONSE" | jq -r '.result.data.json.key // empty' 2>/dev/null || true)
 if [ -z "$API_KEY" ] || [ "$API_KEY" = "null" ]; then
     echo "ERROR: API key creation failed" >&2
-    echo "Response body: $API_KEY_RESPONSE" >&2
     exit 1
 fi
 

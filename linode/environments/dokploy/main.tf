@@ -202,9 +202,6 @@ resource "terraform_data" "deploy_verify" {
   }
 }
 
-# Shared S3 destination for Dokploy's native backups. Credentials are the
-# infra-backups bucket key surfaced by the production env (dokploy_backups_*
-# outputs), supplied via the chezmoi-managed .env as TF_VAR_DOKPLOY_BACKUP_*.
 resource "dokploy_backup_destination" "linode" {
   name              = "linode-object-storage"
   bucket            = var.DOKPLOY_BACKUP_BUCKET

@@ -109,6 +109,8 @@ Use the [VM recovery playbook](../docs/guides/dokploy-recovery.md) to restore
 through Dokploy's UI and resume CI.
 
 The shared backup access key is owned alongside the bucket in Production.
+Stage 2 reads its current ID and secret from Production outputs on each run
+so the restored backup destination gets the current credentials.
 The instance module receives the shared backup configuration for ACME recovery.
 Stage 2 uses the same bucket/key for native backups. ACME and DNS-01 resources live alongside the VM and follow
 its replacement lifecycle directly, without an instance-identity proxy or
