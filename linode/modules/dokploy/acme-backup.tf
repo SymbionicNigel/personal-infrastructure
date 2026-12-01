@@ -92,33 +92,21 @@ resource "null_resource" "restore_acme" {
     command     = <<-EOT
       set -euo pipefail
 
-      CFG=$(mktemp); trap 'rm -f "$CFG"' EXIT
-      {
-        printf '[default]\n'
-        printf 'access_key = %s\n' '${var.backup.access_key}'
-        printf 'secret_key = %s\n' '${var.backup.secret_key}'
-        printf 'host_base = %s\n' '${var.backup.endpoint}'
-        printf 'host_bucket = %%(bucket)s.%s\n' '${var.backup.endpoint}'
-        printf 'use_https = True\n'
-        printf 'signature_v2 = False\n'
-      } > "$CFG"
-      chmod 600 "$CFG"
-
-      archive="s3://${var.backup.bucket}/acme.json.gpg"
-      listing=$(s3cmd -c "$CFG" ls "$archive")
+      host=(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new
+            -o HostKeyAlias=dokploy-${linode_instance.dokploy_main.id}
+            -o UserKnownHostsFile=~/.ssh/known_hosts_dokploy
+            -i "${path.root}/id_ed25519" "${var.deploy_user}@${local.instance_ip}")
+      archive='s3://${var.backup.bucket}/acme.json.gpg'
+      listing=$("$${host[@]}" sudo -n s3cmd -c /root/.s3cfg ls "$archive")
       if [ -z "$listing" ]; then
         echo "[restore_acme] no backup at s3://${var.backup.bucket}/acme.json.gpg — skipping"
         exit 0
       fi
 
       echo "[restore_acme] restoring acme.json from backup"
-      acme=$(s3cmd -c "$CFG" get --force "$archive" - | gpg --batch --decrypt)
+      acme=$("$${host[@]}" sudo -n s3cmd -c /root/.s3cfg get "$archive" - | gpg --batch --decrypt)
       printf '%s' "$acme" \
-        | ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
-              -o UserKnownHostsFile=/dev/null \
-              -i ${path.root}/id_ed25519 \
-              ${var.deploy_user}@${local.instance_ip} \
-              "sudo -n install -m 0600 -o root -g root /dev/stdin /etc/dokploy/traefik/dynamic/acme.json"
+        | "$${host[@]}" "sudo -n install -m 0600 -o root -g root /dev/stdin /etc/dokploy/traefik/dynamic/acme.json"
 
       echo "[restore_acme] done"
     EOT
