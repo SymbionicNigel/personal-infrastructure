@@ -3,6 +3,9 @@
 description: Submodules, GPG, chezmoi-materialized secrets, and Terraform for linode TF ops.
 
 inputs:
+  stage:
+    description: Terraform stage whose providers this job installs
+    required: true
   bw_clientid:
     description: Bitwarden client id for non-interactive unlock.
     required: true
@@ -74,4 +77,16 @@ runs:
       uses: hashicorp/setup-terraform@v4
       with:
         terraform_wrapper: false
+    - name: Set Terraform provider cache directory
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/terraform-providers"
+        echo "TF_PLUGIN_CACHE_DIR=$RUNNER_TEMP/terraform-providers" >> "$GITHUB_ENV"
+    - name: Cache Terraform providers
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/terraform-providers
+        key: tf-providers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('linode/environments/production/.terraform.lock.hcl', 'linode/environments/dokploy/.terraform.lock.hcl') }}-${{ inputs.stage }}
+        restore-keys: |
+          tf-providers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('linode/environments/production/.terraform.lock.hcl', 'linode/environments/dokploy/.terraform.lock.hcl') }}-
   using: composite

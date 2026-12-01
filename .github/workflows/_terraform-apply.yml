@@ -25,6 +25,7 @@ jobs:
         name: Setup (submodules, GPG, chezmoi, Terraform)
         uses: ./.github/actions/tf-setup
         with:
+          stage: ${{ inputs.label }}
           bw_clientid: ${{ secrets.BW_CLIENTID }}
           bw_clientsecret: ${{ secrets.BW_CLIENTSECRET }}
           bw_password: ${{ secrets.BW_PASSWORD }}

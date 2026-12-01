@@ -43,7 +43,7 @@ jobs:
 
       - run: pnpm build
 
-      - run: pnpm audit --prod --audit-level high
+      - run: pnpm audit --audit-level high
 
       # Fail the build if any prod dependency ships under a non-permissive
       # license. The repo is Apache-2.0; copyleft (GPL/AGPL) and source-available

@@ -85,7 +85,7 @@ resource "linode_instance" "dokploy_main" {
 }
 
 resource "terraform_data" "bootstrap" {
-  triggers_replace = linode_instance.dokploy_main.id
+  triggers_replace = [linode_instance.dokploy_main.id, sha256(var.backup.access_key)]
 
   connection {
     type        = "ssh"
