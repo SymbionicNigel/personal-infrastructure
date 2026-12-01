@@ -69,8 +69,10 @@ embedded there today; a bastion / Tailscale / Cloudflare Tunnel endpoint
 is the intended replacement (see TODO in `base.tf`).
 
 **In CI:** Production runs first. Deployments wait for approval on the `dokploy`
-environment before Stage 2 plans and applies. PR plans are read-only and do not
-require deployment approval. If Production replaces the VM, follow the
+environment before Stage 2 plans and applies. Infrastructure PRs plan Production,
+validate Stage 2, and run its live plan when the dashboard is reachable. A DNS
+or TCP connection failure skips only the PR's live preview. On deployment the
+live plan must succeed before apply. If Production replaces the VM, follow the
 [recovery playbook](../docs/guides/dokploy-recovery.md) before approving.
 The local SSH-config Include and initial chezmoi bootstrap remain local-only.
 
