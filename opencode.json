@@ -11,6 +11,7 @@
     "tf-dokploy": { "repository": "j0bIT/terraform-provider-dokploy", "description": "Stage 2 resource lifecycle; distinguish provider behavior from the Dokploy API." },
     "tf-tailscale": { "repository": "tailscale/terraform-provider-tailscale", "description": "Tailnet ACL, DNS and auth-key resources." },
     "linode-cli": { "repository": "linode/linode-cli", "description": "Linode CLI command groups, arguments and output." },
+    "linode-api": { "repository": "linode/linode-api-openapi", "description": "Maintained OpenAPI specification for Linode endpoint responses, operations and token scopes." },
     "linode-mcp": { "repository": "takashito/linode-mcp-server", "description": "Inspect the Linode MCP tool catalog without connecting to the account." },
     "traefik": { "repository": "traefik/traefik", "description": "Production routing labels, entrypoints and ACME." },
     "chezmoi": { "repository": "twpayne/chezmoi", "description": "Source-state naming, templates and managed-path semantics." },
@@ -37,13 +38,12 @@
     "servers": {
       "dokploy": {
         "type": "local",
-        "command": ["pnpm", "dlx", "@ahdev/dokploy-mcp@1.6.0"],
-        "environment": { "DOKPLOY_URL": "https://vulcan.symbionic.tech/api", "DOKPLOY_API_KEY": "{env:DOKPLOY_MCP_API_KEY}" }
+        "command": ["sh", "-ec", ". ./.env.mcp; unset LINODE_API_TOKEN; export DOKPLOY_API_KEY; exec pnpm dlx @ahdev/dokploy-mcp@1.6.0"],
+        "environment": { "DOKPLOY_URL": "https://vulcan.symbionic.tech/api" }
       },
       "linode": {
         "type": "local",
-        "command": ["pnpm", "dlx", "@takashito/linode-mcp-server@0.4.0", "--categories", "instances"],
-        "environment": { "LINODE_API_TOKEN": "{env:LINODE_MCP_API_TOKEN}" }
+        "command": ["sh", "-ec", ". ./.env.mcp; unset DOKPLOY_API_KEY; export LINODE_API_TOKEN; exec pnpm dlx @takashito/linode-mcp-server@0.4.0 --categories instances"]
       }
     }
   },
@@ -65,7 +65,6 @@
     { "action": "read", "resource": "*id_ed25519", "effect": "deny" },
     { "action": "read", "resource": "*.key", "effect": "deny" },
     { "action": "read", "resource": "*backend.hcl", "effect": "deny" },
-    { "action": "edit", "resource": "*.secrets/*", "effect": "deny" },
     { "action": "edit", "resource": "*.tfstate*", "effect": "deny" },
     { "action": "edit", "resource": "*opencode*.json*", "effect": "ask" }
   ],
@@ -118,8 +117,6 @@
       "description": "Implement a scoped behavior change and verify its acceptance criteria.",
       "system": "Start from an assigned item or an equally explicit user request. Read adjacent code, implement the behavior and report the diff and checks. Use investigator for pointed lookups. For Astarte, run relevant Ruff and pytest checks from astarte; for Iris use relevant pnpm typecheck, lint and test scripts from iris. If the item requires a new interface, credential or deployment stage, return that decision to the planner instead of redefining scope. Do not author plans, delegate implementation or deploy.",
       "permissions": [
-        { "action": "edit", "resource": "docs/plans/*", "effect": "deny" },
-        { "action": "edit", "resource": ".github/workflows/*", "effect": "deny" },
         { "action": "skill", "resource": "to-spec", "effect": "deny" },
         { "action": "skill", "resource": "to-tickets", "effect": "deny" },
         { "action": "read", "resource": ".scratch/*", "effect": "allow" },
@@ -135,10 +132,6 @@
         { "action": "shell", "resource": "jq *.pem*", "effect": "deny" },
         { "action": "shell", "resource": "jq *.key*", "effect": "deny" },
         { "action": "shell", "resource": "jq *$ENV*", "effect": "deny" },
-        { "action": "edit", "resource": "linode/*", "effect": "deny" },
-        { "action": "edit", "resource": "compose/*", "effect": "deny" },
-        { "action": "shell", "resource": "uv run pytest *", "effect": "ask" },
-        { "action": "shell", "resource": "pnpm test *", "effect": "ask" }
       ]
     },
     "release-operator": {

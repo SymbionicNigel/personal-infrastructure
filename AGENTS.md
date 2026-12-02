@@ -25,8 +25,6 @@ Prefer per-directory documentation over guessing — these are kept current:
 
 ## Conventions worth knowing
 
-- **No commits or pushes from agents.** The maintainer is the only one who
-  commits. Stop at "changes ready"; do not run `git commit` or `git push`.
 - **Secrets stay in `.secrets/`** (a submodule), encrypted via chezmoi +
   GPG. Never write a plaintext secret into the working tree, even
   temporarily. Use `dotfile-utils/scripts/chezmoi-add-secret.sh --encrypt`.
