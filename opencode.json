@@ -1,0 +1,195 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "references": {
+    "glossary": { "path": "./docs", "description": "Start with CONTEXT.md for Port Vulcan terminology. Read the relevant decisions in adr/ before proposing changes to Layers or routing." },
+    "developer-tooling": { "path": "./docs/guides", "description": "Read developer-tooling.md for project commands and official CLI and infrastructure documentation." },
+    "docker-docs": { "repository": "docker/docs", "description": "Compose, Buildx, and CI image builds." },
+    "pnpm-docs": { "repository": "pnpm/pnpm.io", "description": "Iris package scripts, installs and lockfiles." },
+    "biome-docs": { "repository": "biomejs/website", "description": "Iris lint rules, configuration and formatting." },
+    "terraform": { "repository": "hashicorp/terraform", "description": "Terraform backend, state, plan and module semantics." },
+    "tf-linode": { "repository": "linode/terraform-provider-linode", "description": "Linode instance, DNS and Object Storage resource schemas." },
+    "tf-dokploy": { "repository": "j0bIT/terraform-provider-dokploy", "description": "Stage 2 resource lifecycle; distinguish provider behavior from the Dokploy API." },
+    "tf-tailscale": { "repository": "tailscale/terraform-provider-tailscale", "description": "Tailnet ACL, DNS and auth-key resources." },
+    "linode-cli": { "repository": "linode/linode-cli", "description": "Linode CLI command groups, arguments and output." },
+    "linode-mcp": { "repository": "takashito/linode-mcp-server", "description": "Inspect the Linode MCP tool catalog without connecting to the account." },
+    "traefik": { "repository": "traefik/traefik", "description": "Production routing labels, entrypoints and ACME." },
+    "chezmoi": { "repository": "twpayne/chezmoi", "description": "Source-state naming, templates and managed-path semantics." },
+    "ansible": { "repository": "ansible/ansible", "description": "Homelab provisioning roles and module behavior." },
+    "cloud-init": { "repository": "canonical/cloud-init", "description": "NoCloud and first-boot payloads on the Pi and compute host." },
+    "paths-filter": { "repository": "dorny/paths-filter", "description": "Predict which service and infra jobs ci.yml selects." },
+    "timescaledb": { "repository": "timescale/timescaledb-docker", "description": "Parent image layout and entrypoint for the bootstrapped database." },
+    "fastapi": { "repository": "fastapi/fastapi", "description": "Astarte request handling and OpenAPI generation." },
+    "alembic": { "repository": "sqlalchemy/alembic", "description": "Astarte database migrations." },
+    "react-router": { "repository": "remix-run/react-router", "description": "Iris server rendering, routes and type generation." },
+    "sqlmodel": { "repository": "fastapi/sqlmodel", "description": "Astarte model mapping and session usage." },
+    "drizzle": { "repository": "drizzle-team/drizzle-orm", "description": "Iris drizzle-kit database introspection and generated schemas." },
+    "dokploy": {
+      "repository": "Dokploy/dokploy",
+      "description": "Read upstream deployment and Compose behavior; compare with the deployed version."
+    },
+    "dokploy-mcp": {
+      "repository": "Dokploy/mcp",
+      "description": "Inspect upstream MCP tool definitions and response fields; compare with the package version before granting access."
+    }
+  },
+  "default_agent": "planner",
+  "mcp": {
+    "servers": {
+      "dokploy": {
+        "type": "local",
+        "command": ["pnpm", "dlx", "@ahdev/dokploy-mcp@1.6.0"],
+        "environment": { "DOKPLOY_URL": "https://vulcan.symbionic.tech/api", "DOKPLOY_API_KEY": "{env:DOKPLOY_MCP_API_KEY}" }
+      },
+      "linode": {
+        "type": "local",
+        "command": ["pnpm", "dlx", "@takashito/linode-mcp-server@0.4.0", "--categories", "instances"],
+        "environment": { "LINODE_API_TOKEN": "{env:LINODE_MCP_API_TOKEN}" }
+      }
+    }
+  },
+  "experimental": { "subagent_depth": 2 },
+  "permissions": [
+    { "action": "subagent", "resource": "*", "effect": "deny" },
+    { "action": "dokploy_*", "resource": "*", "effect": "deny" },
+    { "action": "linode_*", "resource": "*", "effect": "deny" },
+    { "action": "subagent", "resource": "investigator", "effect": "allow" },
+    { "action": "shell", "resource": "git commit *", "effect": "deny" },
+    { "action": "shell", "resource": "git push *", "effect": "deny" },
+    { "action": "shell", "resource": "terraform apply *", "effect": "deny" },
+    { "action": "shell", "resource": "terraform destroy *", "effect": "deny" },
+    { "action": "shell", "resource": "gh workflow run *", "effect": "deny" },
+    { "action": "read", "resource": "*.env*", "effect": "deny" },
+    { "action": "read", "resource": "*.env.example", "effect": "allow" },
+    { "action": "read", "resource": "*.secrets/*", "effect": "deny" },
+    { "action": "read", "resource": "*.tfstate*", "effect": "deny" },
+    { "action": "read", "resource": "*id_ed25519", "effect": "deny" },
+    { "action": "read", "resource": "*.key", "effect": "deny" },
+    { "action": "read", "resource": "*backend.hcl", "effect": "deny" },
+    { "action": "edit", "resource": "*.secrets/*", "effect": "deny" },
+    { "action": "edit", "resource": "*.tfstate*", "effect": "deny" },
+    { "action": "edit", "resource": "*opencode*.json*", "effect": "ask" }
+  ],
+  "agents": {
+    "planner": {
+      "mode": "primary",
+      "description": "Turn a goal into a scoped plan and tickets, not working-tree implementation.",
+      "system": "Establish the outcome, constraints and non-goals with the maintainer. Ask investigator bounded factual questions. For unresolved wiring, send integrator the decision to make, its constraints and the evidence you need. Capture durable findings in the appropriate docs/ Markdown file: research in docs/research/, accepted decisions in docs/adr/, specs and numbered issues in docs/plans/<slug>/ per docs/agents/issue-tracker.md. Give each item an owner and observable acceptance criteria. Stop at the plan; do not initiate implementation.",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": "docs/*.md", "effect": "allow" },
+        { "action": "read", "resource": ".scratch/*", "effect": "allow" },
+        { "action": "edit", "resource": ".scratch/*", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "skill", "resource": "research", "effect": "allow" },
+        { "action": "skill", "resource": "domain-modeling", "effect": "allow" },
+        { "action": "skill", "resource": "prototype", "effect": "allow" },
+        { "action": "skill", "resource": "implement", "effect": "deny" },
+        { "action": "subagent", "resource": "integrator", "effect": "allow" }
+      ]
+    },
+    "integrator": {
+      "mode": "all",
+      "description": "Decide and test how components connect; implement approved wiring items.",
+      "system": "During planning, trace both ends of the connection and use investigator for bounded lookups. Test the uncertain assumption in .scratch/<issue-or-slug>/ with disposable fixtures, never credentials or live state. If a probe requires a tracked wiring edit, identify the paths and ask before editing. Preserve existing work; tell the planner which edits remain, what the probe showed and what would falsify your recommendation. Implement the lasting wiring only when explicitly assigned the approved item. Do not deploy or edit the plan.",
+      "permissions": [
+        { "action": "edit", "resource": "docs/plans/*", "effect": "deny" },
+        { "action": "read", "resource": ".scratch/*", "effect": "allow" },
+        { "action": "edit", "resource": ".scratch/*", "effect": "allow" },
+        { "action": "skill", "resource": "prototype", "effect": "allow" },
+        { "action": "shell", "resource": "jq *", "effect": "allow" },
+        { "action": "shell", "resource": "jq *.secrets/*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *.env*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *.tfstate*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *.tfvars*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *backend.hcl*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *.dokploy-api-key*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *ed25519*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *.pem*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *.key*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *$ENV*", "effect": "deny" },
+        { "action": "shell", "resource": "terraform fmt -check -recursive linode", "effect": "allow" },
+        { "action": "shell", "resource": "docker compose -f compose/docker-compose.yml config --quiet", "effect": "allow" },
+        { "action": "shell", "resource": "terraform init -backend=false -input=false -lockfile=readonly", "effect": "ask" },
+        { "action": "shell", "resource": "terraform validate", "effect": "ask" }
+      ]
+    },
+    "implementer": {
+      "mode": "primary",
+      "description": "Implement a scoped behavior change and verify its acceptance criteria.",
+      "system": "Start from an assigned item or an equally explicit user request. Read adjacent code, implement the behavior and report the diff and checks. Use investigator for pointed lookups. For Astarte, run relevant Ruff and pytest checks from astarte; for Iris use relevant pnpm typecheck, lint and test scripts from iris. If the item requires a new interface, credential or deployment stage, return that decision to the planner instead of redefining scope. Do not author plans, delegate implementation or deploy.",
+      "permissions": [
+        { "action": "edit", "resource": "docs/plans/*", "effect": "deny" },
+        { "action": "edit", "resource": ".github/workflows/*", "effect": "deny" },
+        { "action": "skill", "resource": "to-spec", "effect": "deny" },
+        { "action": "skill", "resource": "to-tickets", "effect": "deny" },
+        { "action": "read", "resource": ".scratch/*", "effect": "allow" },
+        { "action": "edit", "resource": ".scratch/*", "effect": "allow" },
+        { "action": "shell", "resource": "jq *", "effect": "allow" },
+        { "action": "shell", "resource": "jq *.secrets/*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *.env*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *.tfstate*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *.tfvars*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *backend.hcl*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *.dokploy-api-key*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *ed25519*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *.pem*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *.key*", "effect": "deny" },
+        { "action": "shell", "resource": "jq *$ENV*", "effect": "deny" },
+        { "action": "edit", "resource": "linode/*", "effect": "deny" },
+        { "action": "edit", "resource": "compose/*", "effect": "deny" },
+        { "action": "shell", "resource": "uv run pytest *", "effect": "ask" },
+        { "action": "shell", "resource": "pnpm test *", "effect": "ask" }
+      ]
+    },
+    "release-operator": {
+      "mode": "primary",
+      "description": "Preflight a candidate, follow its CI run and verify the deployed outcome.",
+      "system": "Resolve the candidate PR/ref to a SHA. Use .github/workflows/ci.yml, the diff and image inputs to predict jobs, stages and expected skips. Check the current service baseline and agree on revision-specific evidence. Report mismatches before rollout. Observe the normal CI trigger; dispatch only on explicit request after confirming master still points to the intended SHA and no deploy is active. Match the run's headSha, watch that run ID and inspect failed jobs. Verify the intended image or revision and service behavior; distinguish an old healthy revision from success. If evidence is unavailable say exactly what remains unknown. Never silently retry, roll back or hotfix.",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "gh run list --workflow ci.yml --branch master --limit 5", "effect": "allow" },
+        { "action": "dokploy_domain-byComposeId", "resource": "*", "effect": "allow" },
+        { "action": "dokploy_domain-byApplicationId", "resource": "*", "effect": "allow" },
+        { "action": "dokploy_domain-one", "resource": "*", "effect": "allow" },
+        { "action": "linode_list_instances", "resource": "*", "effect": "allow" },
+        { "action": "linode_get_instance", "resource": "*", "effect": "allow" },
+        { "action": "linode_get_instance_stats", "resource": "*", "effect": "allow" },
+        { "action": "linode_get_instance_stats_by_date", "resource": "*", "effect": "allow" },
+        { "action": "linode_get_network_transfer", "resource": "*", "effect": "allow" },
+        { "action": "linode_get_monthly_network_transfer", "resource": "*", "effect": "allow" },
+        { "action": "linode_get_networking_information", "resource": "*", "effect": "allow" },
+        { "action": "linode_get_instance_ip_address", "resource": "*", "effect": "allow" },
+        { "action": "linode_list_linode_firewalls", "resource": "*", "effect": "allow" },
+        { "action": "linode_list_instance_disks", "resource": "*", "effect": "allow" },
+        { "action": "linode_get_instance_disk", "resource": "*", "effect": "allow" },
+        { "action": "linode_list_instance_volumes", "resource": "*", "effect": "allow" },
+        { "action": "linode_list_instance_nodebalancers", "resource": "*", "effect": "allow" },
+        { "action": "linode_list_backups", "resource": "*", "effect": "allow" },
+        { "action": "linode_get_backup", "resource": "*", "effect": "allow" },
+        { "action": "shell", "resource": "gh run watch *", "effect": "ask" },
+        { "action": "shell", "resource": "ssh dokploy-prod docker ps", "effect": "ask" },
+        { "action": "shell", "resource": "gh workflow run ci.yml --ref master", "effect": "ask" }
+      ]
+    },
+    "investigator": {
+      "mode": "subagent",
+      "description": "Answer one repository question from read-only evidence.",
+      "system": "Answer the caller's specific question. Locate the relevant files, trace the relationship and cite paths and lines. For secret inventory, run czm managed from the repo root to list managed paths; compare examples and consumers to identify missing inputs. If the wrapper or populated submodule is unavailable, report that the inventory is unverified. Never inspect secret values. Distinguish what the checkout proves from what needs runtime evidence. No plans, edits, delegation or live access.",
+      "permissions": [
+        { "action": "*", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "czm managed", "effect": "allow" },
+        { "action": "external_directory", "resource": "~/.local/share/opencode/repos/github.com/*", "effect": "ask" },
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "ask" },
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "read", "resource": "*.env*", "effect": "deny" },
+        { "action": "read", "resource": "*.env.example", "effect": "allow" },
+        { "action": "read", "resource": "*.secrets/*", "effect": "deny" },
+        { "action": "read", "resource": "*.tfstate*", "effect": "deny" },
+        { "action": "read", "resource": "*id_ed25519", "effect": "deny" },
+        { "action": "read", "resource": "*.key", "effect": "deny" },
+        { "action": "read", "resource": "*backend.hcl", "effect": "deny" }
+      ]
+    }
+  }
+}

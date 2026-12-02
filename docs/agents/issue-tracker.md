@@ -2,7 +2,7 @@
 
 Issues and specs (you may know a spec as a PRD) for this repo live as markdown files under `docs/plans/`.
 
-> **Repo override:** This repo uses `docs/plans/<feature-slug>/`, not the skill's default `.scratch/<feature-slug>/`. Wherever a skill's own instructions say `.scratch/`, read it as `docs/plans/`.
+> **Repo override:** When a skill uses `.scratch/` for specs or tickets, use `docs/plans/<feature-slug>/` instead. Reserve `.scratch/<issue-or-slug>/` for disposable integration probes with synthetic fixtures. Record decisions and evidence in `docs/`, not just in scratch files.
 
 ## Conventions
 

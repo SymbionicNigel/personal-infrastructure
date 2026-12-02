@@ -1,15 +1,15 @@
-# Citadel
+# Port Vulcan
 
-Citadel is a self-hosted personal infrastructure: one live system, built up from sequential Terraform Layers on a single cloud host.
+Port Vulcan is the self-hosted infrastructure as a whole. Its Terraform Layers build one live system on a single cloud host.
 
 ## Language
 
-**Citadel**:
-The running product-system as a whole — the self-hosted personal infrastructure that every Layer builds up to. There is exactly one, and it is live.
+**Port Vulcan**:
+The live system as a whole. Vulcan is its Dokploy dashboard, not the name of the whole system.
 _Avoid_: production (that names a Layer, not the system), the platform, the homelab
 
 **Layer**:
-A Terraform root configuration with its own backend and state, applied in sequence to build up the Citadel.
+A Terraform root configuration with its own backend and state, applied in sequence to build up Port Vulcan.
 _Avoid_: environment, stage
 
 ### Layers
@@ -19,8 +19,8 @@ The Layer that provisions the preconditions for applying and iterating the Produ
 _Avoid_: init, stage 0
 
 **Production Layer**:
-The Layer holding the iterable cloud infrastructure and the body of the Citadel; the primary Layer.
-_Avoid_: prod (prod refers to the live Citadel, never this Layer)
+The primary Layer that provisions Port Vulcan's cloud infrastructure.
+_Avoid_: prod (prod refers to the live system, never this Layer)
 
 **Dokploy Layer**:
 The Layer encompassing the systems and integrations that belong to the Dokploy instance itself.
@@ -33,7 +33,7 @@ The single Linode virtual machine that runs Dokploy and hosts the Stack. There i
 _Avoid_: server, box, node
 
 **Stack**:
-The full set of Services deployed together as one unit — locally via Docker Compose, in the Citadel as a single Dokploy compose deployment.
+The full set of Services deployed together as one unit: locally via Docker Compose, and in Port Vulcan as a single Dokploy compose deployment.
 _Avoid_: app, project, deployment
 
 **Service**:
