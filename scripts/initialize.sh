@@ -53,11 +53,7 @@ fi
 bash "$REPO_ROOT/dotfile-utils/scripts/install_chezmoi.sh"
 
 # --- bw (Bitwarden CLI; needs gh) ---
-if ! command -v bw >/dev/null 2>&1; then
-  bash "$REPO_ROOT/dotfile-utils/scripts/install_bw_cli.sh"
-else
-  echo "bw already installed: $(bw --version)"
-fi
+bash "$REPO_ROOT/dotfile-utils/scripts/install_bw_cli.sh"
 
 # --- xorriso (remaster the ThinkCentre autoinstall ISO) ---
 # Used by homelab/scripts/build-thinkcentre-iso.sh to inject the NoCloud payload

@@ -23,9 +23,29 @@ esac
 
 git submodule update --init -- dotfile-utils .secrets
 
-shopt -s expand_aliases
-source ./dotfile-utils/scripts/source_bitwarden_session.sh
-czm apply
+(
+    set +x
+    czm() { command chezmoi --config ./.chezmoi.toml "$@"; }
+    export BW_NOINTERACTION=true
+    if ! bw unlock --check >/dev/null 2>&1; then
+        unset BW_SESSION
+        if [[ -z ${BW_PASSWORD:-} || -z ${BW_CLIENTID:-} || -z ${BW_CLIENTSECRET:-} ]]; then
+            if [[ -s .env.bitwarden ]]; then
+                source ./.env.bitwarden
+            else
+                bootstrap_env=$(czm cat --no-tty .env.bitwarden)
+                source /dev/stdin <<< "$bootstrap_env"
+                unset bootstrap_env
+            fi
+        fi
+        export BW_PASSWORD BW_CLIENTID BW_CLIENTSECRET
+        bw login --check >/dev/null 2>&1 || bw login --apikey >/dev/null
+        BW_SESSION=$(bw unlock --raw --passwordenv BW_PASSWORD)
+        export BW_SESSION
+    fi
+    czm apply --no-tty
+    test -s .env.mcp
+) </dev/null
 
 (cd iris && pnpm install --frozen-lockfile)
 (cd astarte && uv sync --locked --no-python-downloads)
