@@ -1,4 +1,4 @@
-# AGENTS.md
+# [AGENTS.md](http://AGENTS.md)
 
 ## What this repo is
 
@@ -17,44 +17,46 @@ combined with `docker-compose.local.yml` for local development.
 Prefer per-directory documentation over guessing — these are kept current:
 
 - [linode/README.md](./linode/README.md) — Terraform layout, bootstrap,
-  Stage 1 / Stage 2 deploy, secrets architecture.
+Stage 1 / Stage 2 deploy, secrets architecture.
 - [dotfile-utils/README.md](./dotfile-utils/README.md) — chezmoi + GPG
-  secret workflow.
+secret workflow.
 - [README.md](./README.md) — local bootstrap, prerequisites, module map,
-  and the running list of deferred infrastructure decisions.
+and the running list of deferred infrastructure decisions.
 
 ## Conventions worth knowing
 
-- **Secrets stay in `.secrets/`** (a submodule), encrypted via chezmoi +
-  GPG. Never write a plaintext secret into the working tree, even
-  temporarily. Use `dotfile-utils/scripts/chezmoi-add-secret.sh --encrypt`.
+- **Edit secret sources in** `.secrets/`**.** Treat rendered files as generated
+output: never edit or copy them directly. Keep secret values out of the public
+Git project, logs, and chat.
 - **Use `czm` instead of raw `chezmoi`** for any chezmoi operation in this
-  repo. `czm` is a wrapper that points at this project's `.chezmoi.toml`
-  and is sourced into the shell by the Bitwarden session script — run
-  that script first, then `czm <subcommand>`.
+repo. `czm` is a wrapper that points at this project's `.chezmoi.toml`
+and is sourced into the shell by the Bitwarden session script — run
+that script first, then `czm <subcommand>`.
 - **Terraform state is remote** (Linode Object Storage, S3-compatible).
-  Do not commit `.tfstate*` files; the bootstrap stage's state is the one
-  exception and lives in `.secrets/` via chezmoi.
+Do not commit `.tfstate*` files; the bootstrap stage's state is the one
+exception and lives in `.secrets/` via chezmoi.
 - **Routing source of truth is Traefik labels** in `docker-compose.yml`,
-  not `dokploy_domain` resources.
+not `dokploy_domain` resources.
 - **Routing model is asymmetric between local and prod.** Locally, each
-  service is reached at `http://localhost:<port>` via a published port
-  in the local-override compose file — there is no local reverse proxy,
-  so Traefik labels are inert metadata. In prod, each service is reached
-  at `https://<service>.<HOSTNAME_TLD>` via Dokploy's bundled Traefik,
-  which reads the labels and provisions Let's Encrypt certs. Same
-  compose file describes both; only how traffic reaches the container
-  differs.
+service is reached at `http://localhost:<port>` via a published port
+in the local-override compose file — there is no local reverse proxy,
+so Traefik labels are inert metadata. In prod, each service is reached
+at `https://<service>.<HOSTNAME_TLD>` via Dokploy's bundled Traefik,
+which reads the labels and provisions Let's Encrypt certs. Same
+compose file describes both; only how traffic reaches the container
+differs.
 
 ## Common commands
 
-| Task | Command |
-|---|---|
-| Local stack | `docker compose -f docker-compose.yml -f docker-compose.local.yml up -d` |
-| Stage 1 deploy | `cd linode/environments/production && bash production.sh` |
-| Stage 2 deploy | `cd linode/environments/dokploy && bash dokploy.sh` |
-| SSH to prod host | `ssh dokploy-prod` (after Stage 1 has run on this machine) |
-| Add an encrypted secret | `bash ./dotfile-utils/scripts/chezmoi-add-secret.sh --encrypt <path>` |
+
+| Task                    | Command                                                                  |
+| ----------------------- | ------------------------------------------------------------------------ |
+| Local stack             | `docker compose -f docker-compose.yml -f docker-compose.local.yml up -d` |
+| Stage 1 deploy          | `cd linode/environments/production && bash production.sh`                |
+| Stage 2 deploy          | `cd linode/environments/dokploy && bash dokploy.sh`                      |
+| SSH to prod host        | `ssh dokploy-prod` (after Stage 1 has run on this machine)               |
+| Add an encrypted secret | `bash ./dotfile-utils/scripts/chezmoi-add-secret.sh --encrypt <path>`    |
+
 
 ## Agent skills
 

@@ -34,17 +34,37 @@ terraform.tfstate
 chezmoistate.boltdb
 
 # Ignore all other files managed by this chezmoi instance.
+/.env.bitwarden
+/.env.mcp
+/compose/.env
+/compose/.env.astarte
+/compose/.env.astarte.prod
+/compose/.env.iris.typegen
+/compose/.env.postgres
+/compose/.env.postgres.prod
+/compose/.env.postgres.roles
+/compose/.env.postgres.roles.prod
+/compose/.env.prod
+/homelab/authorized_keys
+/homelab/homelab.sshconfig
+/homelab/homelab_ed25519
+/linode/environments/bootstrap/.env
+/linode/environments/bootstrap/terraform.tfstate
+/linode/environments/bootstrap/terraform.tfstate.backup
+/linode/environments/dokploy/.env
+/linode/environments/dokploy/backend.hcl
+/linode/environments/production/.dokploy-api-key
+/linode/environments/production/.env
+/linode/environments/production/backend.hcl
+/linode/environments/production/id_ed25519
+/linode/environments/production/id_ed25519.pub
 
 # --- End of chezmoi-managed entries ---
 
 backend.hcl
 .env*
 !.env*.example
-linode/environments/production/id_ed25519
-linode/environments/production/id_ed25519.pub
 linode/environments/production/dokploy.sshconfig
 .dokploy-api-key
-homelab/homelab_ed25519
-homelab/authorized_keys
 homelab/*.sshconfig
 mc-compute-autoinstall.iso
