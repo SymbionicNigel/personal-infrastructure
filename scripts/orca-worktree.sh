@@ -48,7 +48,11 @@ git submodule update --init -- dotfile-utils .secrets
 ) </dev/null
 
 (cd iris && pnpm install --frozen-lockfile)
-(cd astarte && uv sync --locked --no-python-downloads)
+(
+    cd astarte
+    uv python install "$(<.python-version)"
+    uv sync --locked
+)
 compose up --build --wait
 compose ps
 address=$(compose port iris 3000)
