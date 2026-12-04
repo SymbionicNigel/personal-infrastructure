@@ -106,7 +106,7 @@ A saved menu of candidate self-hosted services (sourced from Dokploy's template 
 | Service | What it does | Needs DB | Links |
 | --- | --- | --- | --- |
 | adguard-home | Network-wide DNS ad/tracker blocking. | no | [adguard-home](https://adguard.com/en/adguard-home/overview.html) |
-| headscale | Self-hosted Tailscale control server. | sqlite/pg | [github](https://github.com/juanfont/headscale) |
+| headscale | Optional self-hosted alternative to Tailscale’s control server, outside Dokploy. Worth revisiting for provider independence; no current feature gap and not an automatic failover. | sqlite/pg | [github](https://github.com/juanfont/headscale) |
 | pangolin | Tunneled reverse-proxy / WireGuard mesh access. | sqlite/pg | [github](https://github.com/fosrl/pangolin) |
 
 ## dashboards / homepages
