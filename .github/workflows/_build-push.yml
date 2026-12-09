@@ -47,6 +47,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ inputs.service }}
           context: ${{ inputs.context }}
           load: true
+          no-cache-filters: ${{ inputs.service == 'iris' && 'runtime' || '' }}
           push: false
           tags: |
             ${{ steps.meta.outputs.image }}:${{ github.sha }}
