@@ -30,16 +30,18 @@ served at `iris.<HOSTNAME_TLD>` in prod and `localhost:3000` in dev. The apex +
 
 ## Generated types
 
-`app/generated/` is committed and verified by CI's `typegen` job:
+Orca setup regenerates the committed files in `app/generated/`:
 
-- `api.d.ts` — `openapi-typescript` over `astarte/openapi.json`. Regenerate after
-  any astarte route/model change (see `astarte/README.md`).
+- `api.d.ts` — Orca setup exports `astarte/openapi.json` from Astarte and runs
+  `pnpm typegen:api`. Repeat both steps after route or model changes (see `astarte/README.md`).
 - `schema.ts` / `relations.ts` — `drizzle-kit pull` against a Postgres that has
-  astarte's alembic migrations applied. Regenerate after any astarte migration.
-  `typegen:db` needs `$DATABASE_URL`; locally point it at the compose Postgres.
+  Astarte's Alembic migrations applied. Orca setup regenerates these types
+  after Astarte passes its database health check. To rerun after a migration,
+  run `bash scripts/orca-worktree.sh compose exec iris pnpm typegen:db` from the repo root.
+  Drizzle connects to `postgres:5432` on the worktree network and writes through
+  the existing `app/` mount. CI supplies `DATABASE_URL` directly.
 
-CI fails on `git diff --exit-code` against these files; rerun the matching
-script and commit.
+CI's `typegen` job checks `schema.ts` and `relations.ts` for drift.
 
 ## Docker
 

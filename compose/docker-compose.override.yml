@@ -38,6 +38,15 @@ services:
     env_file:
       - path: .env.astarte
         required: true
+    healthcheck:
+      test:
+        - CMD
+        - /app/.venv/bin/python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/db', timeout=2)"
+      interval: 3s
+      timeout: 3s
+      retries: 20
     image: ${COMPOSE_PROJECT_NAME}-astarte:dev
     ports:
       - '127.0.0.1::8000'
@@ -63,6 +72,12 @@ services:
       # propagates token changes into the running PostCSS pipeline without an
       # image rebuild. Traefik redirect labels are inert locally (no proxy).
       - ../iris/app:/app/app
+      - type: bind
+        source: ./.env.iris.typegen
+        target: /compose/.env.iris.typegen
+        read_only: true
+        bind:
+          create_host_path: false
       - ../iris/panda.config.ts:/app/panda.config.ts
       - ../iris/styled-system:/app/styled-system
 

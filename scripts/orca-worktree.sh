@@ -52,8 +52,11 @@ git submodule update --init -- dotfile-utils .secrets
     cd astarte
     uv python install "$(<.python-version)"
     uv sync --locked
+    uv run --frozen python scripts/emit_openapi.py
 )
+(cd iris && pnpm typegen:api)
 compose up --build --wait
+compose exec -T iris pnpm typegen:db
 compose ps
 address=$(compose port iris 3000)
 "${ORCA_CLI_COMMAND:-orca-ide}" tab create --url "http://$address"
