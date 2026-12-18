@@ -6,7 +6,7 @@
 
 concurrency:
   cancel-in-progress: false
-  group: linode-tf-apply
+  group: ${{ github.event_name == 'pull_request' && inputs.plan_only && format('linode-tf-preview-{0}', github.run_id) || 'linode-tf-apply' }}
 
 jobs:
   apply:
