@@ -224,6 +224,8 @@
     { "action": "opencode_read_mcp_resource", "resource": "linode:*", "effect": "deny" },
     { "action": "shell", "resource": "gh run cancel *", "effect": "deny" },
     { "action": "shell", "resource": "gh run delete *", "effect": "deny" },
+    { "action": "shell", "resource": "gh run rerun *", "effect": "deny" },
+    { "action": "shell", "resource": "gh workflow run *", "effect": "deny" },
     { "action": "shell", "resource": "gh api *", "effect": "deny" },
     { "action": "shell", "resource": "gh api --hostname github.com --method GET --paginate -- /advisories", "effect": "allow" },
     { "action": "shell", "resource": "gh api --hostname github.com --method GET --paginate -- /repos/SymbionicNigel/personal-infrastructure/dependabot/alerts", "effect": "allow" },
