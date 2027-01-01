@@ -29,7 +29,7 @@
     "lucide-react": "^1.84.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-i18next": "^17.0.15",
+    "react-i18next": "^17.1.13",
     "react-router": "8.5.3",
     "remix-i18next": "^8.0.0"
   },
