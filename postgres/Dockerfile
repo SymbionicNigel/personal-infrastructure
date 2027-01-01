@@ -8,7 +8,7 @@
 # to the repo's `postgres/scripts/` directory. Baking the scripts into
 # the image keeps prod and dev on the same mechanism.
 
-FROM timescale/timescaledb:2.32.1-pg17@sha256:2f5e6969faa5cd7f4b075d65f124e30dc50d456b7b807e5c1acd9d51ba7df51c
+FROM timescale/timescaledb:2.32.3-pg17@sha256:5e9d87b4a007faff6d15c1c9cef8dfecdb7a178a5dcc5cc01aac942504c97764
 RUN apk upgrade --no-cache libxml2
 
 COPY scripts/entrypoint.sh /scripts/entrypoint.sh
